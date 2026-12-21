@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Python Quest</title>
+
+<style>
+body {
+    font-family: sans-serif;
+    background: #101827;
+    color: white;
+    margin: 0;
+}
+header {
+    background: #182c48;
+    padding: 20px;
+    text-align: center;
+}
+main {
+    display: grid;
+    grid-template-columns: 250px 1fr;
+    gap: 20px;
+    padding: 20px;
+}
+.panel {
+    background: #203451;
+    padding: 20px;
+    border-radius: 12px;
+}
+button {
+    background: #2878d0;
+    color: white;
+    border: none;
+    padding: 12px;
+    margin: 5px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+button:disabled {
+    opacity: 0.5;
+}
+textarea {
+    width: 100%;
+    height: 250px;
+    background: #081523;
+    color: #9affba;
+    font-size: 16px;
+    padding: 10px;
+    box-sizing: border-box;
+}
+pre {
+    background: #081523;
+    padding: 15px;
+    min-height: 80px;
+    white-space: pre-wrap;
+}
+@media(max-width:700px) {
+    main {grid-template-columns: 1fr;}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>🐍 Python Quest</h1>
+<p>高校 情報Ⅰ プログラミング学習システム</p>
+</header>
+
+<main>
+<section class="panel">
+<h2>📚 ミッション</h2>
+<div id="missionList"></div>
+</section>
+
+<section class="panel">
+<h2 id="title"></h2>
+<p id="description"></p>
+
+<h3>💻 Pythonコード</h3>
+<textarea id="code"></textarea>
+
+<br>
+<button onclick="runCode()">▶ 実行・判定</button>
+<button onclick="showHint()">💡 ヒント</button>
+<button onclick="nextMission()">次の問題 →</button>
+
+<p id="hint"></p>
+
+<h3>🖥️ 実行結果</h3>
+<pre id="output"></pre>
+
+<h3>✅ 採点結果</h3>
+<p id="result"></p>
+</section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js"></script>
+
+<script>
+const missions = [
+["文字を表示","こんにちはと表示しよう",
+'print("こんにちは")',"こんにちは"],
+
+["足し算","3 + 5 の結果を表示しよう",
+"print(3 + 5)","8"],
+
+["変数","xに10を代入して表示しよう",
+"x = 10\nprint(x)","10"],
+
+["引き算","10 - 4 を表示しよう",
+"print(10 - 4)","6"],
+
+["掛け算","6 × 7 を表示しよう",
+"print(6 * 7)","42"],
+
+["条件分岐","80点なら合格と表示しよう",
+'score = 80\nif score >= 60:\n    print("合格")',"合格"],
+
+["繰り返し","1から3まで表示しよう",
+"for i in range(1,4):\n    print(i)","1\n2\n3"],
+
+["合計","1から5までの合計を表示しよう",
+"print(sum(range(1,6)))","15"],
+
+["リスト","リストの2番目を表示しよう",
+"numbers = [10,20,30]\nprint(numbers[1])","20"],
+
+["関数","7の2倍を表示しよう",
+"def double(x):\n    return x*2\nprint(double(7))","14"]
+];
+
+let current = 0;
+let completed = [];
+let pyodide;
+
+async function initializePython() {
+    document.getElementById("output").textContent =
+        "Pythonを準備しています...";
+    pyodide = await loadPyodide();
+    document.getElementById("output").textContent =
+        "Pythonの準備ができました！";
+}
+
+function loadMission() {
+    let m = missions[current];
+
+    document.getElementById("title").textContent =
+        "MISSION " + (current + 1) + "：" + m[0];
+
+    document.getElementById("description").textContent = m[1];
+    document.getElementById("code").value = m[2];
+    document.getElementById("output").textContent = "";
+    document.getElementById("result").textContent = "";
+    document.getElementById("hint").textContent = "";
+
+    updateList();
+}
+
+function updateList() {
+    let list = document.getElementById("missionList");
+    list.innerHTML = "";
+
+    missions.forEach((m, i) => {
+        let btn = document.createElement("button");
+        btn.textContent =
+            (completed.includes(i) ? "✅ " : "") +
+            (i + 1) + ". " + m[0];
+
+        btn.onclick = () => {
+            current = i;
+            loadMission();
+        };
+
+        list.appendChild(btn);
+        list.appendChild(document.createElement("br"));
+    });
+}
+
+async function runCode() {
+    if (!pyodide) {
+        alert("Pythonを準備しています。少し待ってください。");
+        return;
+    }
+
+    let code = document.getElementById("code").value;
+    let output = "";
+
+    pyodide.setStdout({
+        batched: text => output += text + "\n"
+    });
+
+    try {
+        await pyodide.runPythonAsync(code);
+
+        document.getElementById("output").textContent = output;
+
+        if (output.trim() === missions[current][3]) {
+            document.getElementById("result").textContent =
+                "🎉 正解！ ミッションクリア！";
+
+            if (!completed.includes(current)) {
+                completed.push(current);
+            }
+        } else {
+            document.getElementById("result").textContent =
+                "もう一度挑戦してみよう！";
+        }
+    } catch (error) {
+        document.getElementById("output").textContent =
+            error.toString();
+    }
+}
+
+function showHint() {
+    document.getElementById("hint").textContent =
+        "ヒント：print()や変数、条件式を確認しよう。";
+}
+
+function nextMission() {
+    if (current < missions.length - 1) {
+        current++;
+        loadMission();
+    }
+}
+
+initializePython();
+loadMission();
+</script>
+
+</body>
+</html>
