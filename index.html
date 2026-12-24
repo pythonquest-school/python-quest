@@ -1,7 +1,18 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Python Quest Ver.0.3 Firebase</title><style>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Python Quest Ver.0.6 Firebase</title><style>
 *{box-sizing:border-box}body{margin:0;background:#0d1728;color:#f1f5ff;font-family:system-ui,'Meiryo',sans-serif}header{background:#1b304d;padding:18px 24px}h1{margin:0;font-size:1.5rem}h2{font-size:1.15rem}small,.muted{color:#bed0e4}main{max-width:1450px;margin:auto;padding:16px}.grid{display:grid;grid-template-columns:230px minmax(300px,1.4fr) minmax(250px,1fr);gap:14px}.card{background:#1d304d;border-radius:12px;padding:17px;min-width:0}button{border:0;background:#2878d0;color:white;padding:10px 14px;border-radius:8px;cursor:pointer;margin:4px 4px 4px 0;font-weight:650}button:disabled{opacity:.5;cursor:not-allowed}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #ffd76a}.mission{display:block;width:100%;text-align:left;background:#334c6c}.active{outline:2px solid #64dfb8}textarea{width:100%;height:310px;background:#081522;color:#b7f8c9;padding:12px;border:1px solid #6685a5;border-radius:8px;font:15px/1.5 Consolas,monospace;resize:vertical}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#081522;padding:14px;min-height:100px;border-radius:8px}input{display:block;width:100%;max-width:400px;padding:12px;margin:7px 0 14px;border:1px solid #7290b0;border-radius:8px;background:#0d1b2d;color:white;font-size:1rem}label{display:block}#auth{max-width:520px;margin:24px auto}#app[hidden],#auth[hidden],button[hidden]{display:none}.bar{height:10px;background:#3b506e;border-radius:12px;overflow:hidden;margin-top:12px}.fill{height:100%;background:#4ad2a1;width:0}#notice{color:#ffe09a;min-height:24px}#status{color:#a9e8c8}@media(max-width:950px){.grid{grid-template-columns:1fr}textarea{height:240px}}</style></head><body>
-<header><h1>🐍 Python Quest <small>Ver.0.3</small></h1><small>情報Ⅰ・Firebase対応試作版</small><div id="status" aria-live="polite">接続を確認しています…</div></header>
-<main><section id="auth" class="card"><h2>専用アカウントでログイン</h2><p class="muted">先生がFirebase Authenticationで作成したテストアカウントを使用します。生徒の新規登録機能はありません。</p><form id="loginForm"><label for="email">ログイン用メールアドレス</label><input id="email" type="email" autocomplete="username" required><label for="password">パスワード</label><input id="password" type="password" autocomplete="current-password" required><button type="submit" id="loginButton">ログイン</button></form><p id="notice" role="status"></p></section>
+<header><h1>🐍 Python Quest <small>Ver.0.6</small></h1><small>情報Ⅰ・Firebase対応試作版</small><div id="status" aria-live="polite">接続を確認しています…</div></header>
+<main><section id="auth" class="card"><h2>専用アカウントでログイン</h2><p class="muted">先生がFirebase Authenticationで作成したテストアカウントを使用します。生徒の新規登録機能はありません。</p><form id="loginForm">
+  <label for="email">生徒ID</label>
+
+<input
+  id="email"
+  type="text"
+  placeholder="例：TEST101"
+  autocomplete="username"
+  maxlength="32"
+  required
+>
+<label for="password">パスワード</label><input id="password" type="password" autocomplete="current-password" required><button type="submit" id="loginButton">ログイン</button></form><p id="notice" role="status"></p></section>
 <section id="app" hidden><div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><div><strong id="who"></strong><p id="progressText">クリア 0 / 10</p></div><button id="logout" type="button">ログアウト</button></div><div class="bar"><div class="fill" id="fill"></div></div><p id="sync" class="muted" aria-live="polite"></p><div class="grid"><section class="card"><h2>📚 ミッション</h2><div id="missionList"></div></section><section class="card"><small id="missionNumber"></small><h2 id="title"></h2><p id="description"></p><p class="muted" id="explanation"></p><label for="code"><strong>💻 Pythonコード</strong></label><textarea id="code" spellcheck="false"></textarea><div><button id="run" type="button">▶ 実行・判定</button><button id="hint" type="button">💡 ヒント</button><button id="next" type="button">次の問題 →</button></div><p id="hintText" aria-live="polite"></p></section><section class="card"><h2>🖥️ 実行結果</h2><pre id="output" aria-live="polite">Pythonを読み込み中…</pre><h2>✅ 採点結果</h2><p id="result" aria-live="polite"></p><p class="muted">採点は出力文字列の比較による試作方式です。成績評価には使用しないでください。</p></section></div></section></main>
 <script src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js"></script>
 <script type="module">
@@ -28,7 +39,22 @@ function render(){const list=$('missionList');list.replaceChildren();tasks.forEa
 function select(i){drafts[current]=$('code').value;current=i;const t=tasks[i];$('missionNumber').textContent='MISSION '+String(i+1).padStart(2,'0');$('title').textContent=t[0];$('description').textContent=t[1];$('explanation').textContent=t[4];$('code').value=drafts[i]??t[2];$('hintText').textContent='';$('output').textContent='実行ボタンを押してください。';$('result').textContent='まだ判定していません。';render()}
 async function startPython(){if(py)return py;if(pyLoading)return pyLoading;pyLoading=(async()=>{if(typeof loadPyodide!=='function')throw Error('Pyodideを読み込めませんでした。');const runtime=await loadPyodide({indexURL:'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/'});return runtime})();try{py=await pyLoading;$('status').textContent='Pythonの準備完了';render();return py}catch(e){$('status').textContent='Pythonの読み込み失敗：'+e.message;pyLoading=null;throw e}}
 async function save(){if(!user)return;const uid=user.uid;const rev=++revision;saving=true;render();$('sync').textContent='進捗を保存中…';try{await setDoc(doc(db,'progress',uid),{completed:[...done],updatedAt:new Date().toISOString()});if(rev===revision)$('sync').textContent='☁ 進捗を保存しました';}catch(e){$('sync').textContent='⚠ 保存できませんでした：'+e.code+'。ページを閉じずに再試行してください。';throw e}finally{saving=false;render()}}
-$('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('notice').textContent='ログイン中…';$('loginButton').disabled=true;try{await signInWithEmailAndPassword(auth,$('email').value.trim(),$('password').value)}catch(err){$('notice').textContent='ログインできませんでした。アカウントとパスワードを確認してください。'}finally{$('password').value='';$('loginButton').disabled=false}});
+$('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('notice').textContent='ログイン中…';$('loginButton').disabled=true;try{const studentId = $('email').value.trim();
+
+if (!/^[A-Za-z0-9_-]{4,32}$/.test(studentId)) {
+  throw new Error("生徒IDの形式が正しくありません");
+}
+
+const loginEmail =
+  studentId.toLowerCase() +
+  "@students.pythonquest.invalid";
+
+await signInWithEmailAndPassword(
+  auth,
+  loginEmail,
+  $('password').value
+);
+                                                                                                                                         }catch(err){$('notice').textContent='ログインできませんでした。アカウントとパスワードを確認してください。'}finally{$('password').value='';$('loginButton').disabled=false}});
 $('logout').addEventListener('click',()=>signOut(auth));
 onAuthStateChanged(auth,async u=>{const token=++revision;user=u;done=[];current=0;for(const k of Object.keys(drafts))delete drafts[k];$('auth').hidden=!!u;$('app').hidden=!u;if(!u){$('status').textContent='ログインしてください';$('notice').textContent='';return} $('who').textContent='ログイン中：'+(u.email||'テストユーザー');$('status').textContent='学習記録を読み込み中…';$('sync').textContent='';try{const snap=await getDoc(doc(db,'progress',u.uid));if(token!==revision||auth.currentUser?.uid!==u.uid)return;if(snap.exists()){const values=snap.data().completed;done=Array.isArray(values)?[...new Set(values.filter(x=>Number.isInteger(x)&&x>=0&&x<10))]:[]}select(0);$('status').textContent='学習画面を準備中…';await startPython()}catch(e){$('sync').textContent='⚠ 学習記録を読み込めません：'+(e.code||e.message)+'。セキュリティルールを確認してください。';$('status').textContent='接続エラー';select(0)}});
 $('hint').addEventListener('click',()=>$('hintText').textContent=tasks[current][5]);$('next').addEventListener('click',()=>{if(done.includes(current)&&current<9)select(current+1)});
